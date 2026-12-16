@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
@@ -35,11 +37,14 @@ class AppController extends ChangeNotifier {
   static const _dynamicColorKey = 'dynamic_color_v1';
   static const _historyKey = 'search_history_v1';
   static const _appMapKey = 'app_id_map_v1';
+  static const _latestCacheKey = 'latest_cache_v1';
 
   final InstallService _installService = InstallService();
   final http.Client _downloadClient = http.Client();
   final Map<String, DownloadTask> downloads = {};
   final Map<String, bool> _cancelFlags = {};
+  final ValueNotifier<int> downloadRevision = ValueNotifier<int>(0);
+  final Map<String, Future<Uint8List?>> _iconFutures = {};
 
   SharedPreferences? _prefs;
   CatalogRepository? _catalog;
@@ -66,6 +71,8 @@ class AppController extends ChangeNotifier {
   final List<Timer> _refreshTimers = [];
 
   bool updatesChecking = false;
+  int updatesChecked = 0;
+  int updatesTotal = 0;
 
   String? message;
   int messageSeq = 0;
@@ -78,11 +85,11 @@ class AppController extends ChangeNotifier {
     _catalog = CatalogRepository(AppGalleryClient(), prefs);
     _loadSettings();
     await _loadMapping(prefs);
+    _loadLatestCache(prefs);
     await refreshInstalled();
     ready = true;
     notifyListeners();
     unawaited(loadHome());
-    unawaited(loadCategories());
   }
 
   void _loadSettings() {
@@ -99,16 +106,42 @@ class AppController extends ChangeNotifier {
 
   Future<void> _loadMapping(SharedPreferences prefs) async {
     final raw = prefs.getString(_appMapKey);
+    if (raw != null) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is Map) {
+          _appIdByPackage = decoded.map(
+            (key, value) => MapEntry(key.toString(), value.toString()),
+          );
+        }
+      } catch (_) {
+        _appIdByPackage = {};
+      }
+    }
+  }
+
+  void _loadLatestCache(SharedPreferences prefs) {
+    final raw = prefs.getString(_latestCacheKey);
     if (raw == null) return;
     try {
       final decoded = jsonDecode(raw);
-      if (decoded is Map) {
-        _appIdByPackage = decoded.map(
-          (key, value) => MapEntry(key.toString(), value.toString()),
-        );
+      if (decoded is! Map) return;
+      for (final entry in decoded.entries) {
+        if (entry.value is! Map) continue;
+        try {
+          final app = MarketApp.fromJson(
+            Map<String, dynamic>.from(entry.value as Map),
+          );
+          if (app.packageName.isNotEmpty) {
+            _latestByPackage[app.packageName] = app;
+            _appIdByPackage[app.packageName] = app.appId;
+          }
+        } on FormatException {
+          continue;
+        }
       }
     } catch (_) {
-      _appIdByPackage = {};
+      // Повреждённый кэш просто игнорируем.
     }
   }
 
@@ -116,14 +149,11 @@ class AppController extends ChangeNotifier {
     if (themeMode == mode) return;
     themeMode = mode;
     notifyListeners();
-    await _prefs?.setString(
-      _themeKey,
-      switch (mode) {
-        ThemeMode.light => 'light',
-        ThemeMode.dark => 'dark',
-        ThemeMode.system => 'system',
-      },
-    );
+    await _prefs?.setString(_themeKey, switch (mode) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    });
   }
 
   Future<void> setDynamicColor(bool enabled) async {
@@ -146,10 +176,15 @@ class AppController extends ChangeNotifier {
     if (normalized.isEmpty) return;
     final next = [
       normalized,
-      ...searchHistory.where((item) => item.toLowerCase() != normalized.toLowerCase()),
+      ...searchHistory.where(
+        (item) => item.toLowerCase() != normalized.toLowerCase(),
+      ),
     ].take(12).toList();
-    final changed = next.length != searchHistory.length ||
-        (next.isNotEmpty && searchHistory.isNotEmpty && next.first != searchHistory.first);
+    final changed =
+        next.length != searchHistory.length ||
+        (next.isNotEmpty &&
+            searchHistory.isNotEmpty &&
+            next.first != searchHistory.first);
     searchHistory = next;
     if (changed) notifyListeners();
     await _prefs?.setStringList(_historyKey, searchHistory);
@@ -170,6 +205,7 @@ class AppController extends ChangeNotifier {
           existing.versionName != app.versionName ||
           existing.versionCode != app.versionCode) {
         _latestByPackage[app.packageName] = app;
+        _mappingDirty = true;
       }
       if (_appIdByPackage[app.packageName] != app.appId) {
         _appIdByPackage[app.packageName] = app.appId;
@@ -187,6 +223,15 @@ class AppController extends ChangeNotifier {
       if (!_mappingDirty) return;
       _mappingDirty = false;
       unawaited(prefs.setString(_appMapKey, jsonEncode(_appIdByPackage)));
+      unawaited(
+        prefs.setString(
+          _latestCacheKey,
+          jsonEncode({
+            for (final entry in _latestByPackage.entries)
+              entry.key: entry.value.toJson(),
+          }),
+        ),
+      );
     });
   }
 
@@ -260,7 +305,11 @@ class AppController extends ChangeNotifier {
     int page = 1,
     String? title,
   }) async {
-    final collection = await _catalog!.getCategoryPage(tabId, page: page, title: title);
+    final collection = await _catalog!.getCategoryPage(
+      tabId,
+      page: page,
+      title: title,
+    );
     _rememberLatest(collection.apps);
     notifyListeners();
     return collection;
@@ -283,6 +332,22 @@ class AppController extends ChangeNotifier {
       notifyListeners();
     } catch (_) {
       // Нативные вызовы недоступны (например, в тестах) — оставляем прежний список.
+    }
+  }
+
+  Future<Uint8List?> appIconFuture(String packageName) {
+    final existing = _iconFutures[packageName];
+    if (existing != null) return existing;
+    final future = _loadAppIcon(packageName);
+    _iconFutures[packageName] = future;
+    return future;
+  }
+
+  Future<Uint8List?> _loadAppIcon(String packageName) async {
+    try {
+      return await _installService.getAppIcon(packageName);
+    } catch (_) {
+      return null;
     }
   }
 
@@ -331,20 +396,21 @@ class AppController extends ChangeNotifier {
   Future<MarketApp?> resolveAppForInstalled(
     InstalledApp installed, {
     bool useSearchFallback = true,
+    bool refresh = false,
   }) async {
-    final known = _latestByPackage[installed.packageName];
-    if (known != null) return known;
+    final cached = _latestByPackage[installed.packageName];
+    if (!refresh && cached != null) return cached;
     final mappedId = _appIdByPackage[installed.packageName];
-    if (mappedId != null) {
-      try {
+    try {
+      if (mappedId != null && mappedId.isNotEmpty) {
         final details = await _catalog!.getAppDetails(mappedId);
         _rememberLatest([details.app]);
         return details.app;
-      } catch (_) {
-        // Попробуем найти приложение по названию.
       }
+    } catch (_) {
+      if (cached != null) return cached;
     }
-    if (!useSearchFallback) return null;
+    if (!useSearchFallback) return cached;
     try {
       final results = await _catalog!.searchApps(installed.label);
       for (final app in results) {
@@ -354,35 +420,56 @@ class AppController extends ChangeNotifier {
         }
       }
     } catch (_) {
-      return null;
+      return cached;
     }
-    return null;
+    return cached;
   }
 
   Future<void> checkUpdates() async {
     if (updatesChecking) return;
+    final catalogApps = installedApps.where((installed) {
+      final mapped = _appIdByPackage[installed.packageName];
+      return _latestByPackage.containsKey(installed.packageName) ||
+          (mapped != null && mapped.isNotEmpty);
+    }).toList();
+    if (catalogApps.isEmpty) {
+      _emitMessage('Нет установленных приложений из каталога');
+      return;
+    }
     updatesChecking = true;
+    updatesTotal = catalogApps.length;
+    updatesChecked = 0;
     notifyListeners();
-    final apps = installedApps;
     var index = 0;
+    var lastProgressNotify = DateTime.now();
     Future<void> worker() async {
       while (true) {
         final current = index++;
-        if (current >= apps.length) return;
-        final installed = apps[current];
+        if (current >= catalogApps.length) return;
+        final installed = catalogApps[current];
         try {
-          await resolveAppForInstalled(installed);
+          await resolveAppForInstalled(installed, refresh: true);
         } catch (_) {
           // Пропускаем приложение, если каталог не ответил.
+        }
+        updatesChecked++;
+        final now = DateTime.now();
+        if (now.difference(lastProgressNotify) >
+            const Duration(milliseconds: 250)) {
+          lastProgressNotify = now;
+          notifyListeners();
         }
       }
     }
 
-    await Future.wait(List.generate(3, (_) => worker()));
+    await Future.wait(List.generate(6, (_) => worker()));
     updatesChecking = false;
+    updatesChecked = catalogApps.length;
     notifyListeners();
     final count = availableUpdates.length;
-    _emitMessage(count == 0 ? 'Обновлений не найдено' : 'Доступно обновлений: $count');
+    _emitMessage(
+      count == 0 ? 'Обновлений не найдено' : 'Доступно обновлений: $count',
+    );
   }
 
   Future<void> startInstall(MarketApp app) async {
@@ -410,8 +497,12 @@ class AppController extends ChangeNotifier {
     );
     downloads[app.appId] = task;
     _cancelFlags[app.appId] = false;
-    notifyListeners();
+    _notifyDownloads();
     unawaited(_runDownload(task, autoInstall: true));
+  }
+
+  void _notifyDownloads() {
+    downloadRevision.value++;
   }
 
   void cancelDownload(String appId) {
@@ -419,7 +510,7 @@ class AppController extends ChangeNotifier {
     if (task == null) return;
     if (task.status == DownloadStatus.queued) {
       task.status = DownloadStatus.canceled;
-      notifyListeners();
+      _notifyDownloads();
       return;
     }
     _cancelFlags[appId] = true;
@@ -432,7 +523,7 @@ class AppController extends ChangeNotifier {
       if (task != null) {
         task.status = DownloadStatus.failed;
         task.error = 'Файл не найден';
-        notifyListeners();
+        _notifyDownloads();
       }
       return;
     }
@@ -454,7 +545,7 @@ class AppController extends ChangeNotifier {
         case 'missing_file':
           task.status = DownloadStatus.failed;
           task.error = 'Файл не найден';
-          notifyListeners();
+          _notifyDownloads();
         default:
           _emitMessage('Не удалось запустить установку');
       }
@@ -520,11 +611,13 @@ class AppController extends ChangeNotifier {
       task.error = null;
       task.progress = 0;
       task.receivedBytes = 0;
-      notifyListeners();
+      _notifyDownloads();
 
       final dir = await _downloadsDirectory();
-      final safeVersion = (task.versionName ?? 'latest')
-          .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final safeVersion = (task.versionName ?? 'latest').replaceAll(
+        RegExp(r'[^A-Za-z0-9._-]'),
+        '_',
+      );
       targetFile = File('${dir.path}/${task.packageName}_$safeVersion.apk');
       partFile = File('${targetFile.path}.part');
       if (await partFile.exists()) await partFile.delete();
@@ -540,8 +633,8 @@ class AppController extends ChangeNotifier {
           'Сервер загрузки вернул код ${response.statusCode}',
         );
       }
-      final total = (response.contentLength != null &&
-              response.contentLength! > 0)
+      final total =
+          (response.contentLength != null && response.contentLength! > 0)
           ? response.contentLength!
           : task.expectedSize;
       task.totalBytes = total;
@@ -559,9 +652,9 @@ class AppController extends ChangeNotifier {
           task.progress = (received / total).clamp(0.0, 1.0);
         }
         final now = DateTime.now();
-        if (now.difference(lastNotify) > const Duration(milliseconds: 150)) {
+        if (now.difference(lastNotify) > const Duration(milliseconds: 200)) {
           lastNotify = now;
-          notifyListeners();
+          _notifyDownloads();
         }
       }
       await sink.flush();
@@ -579,9 +672,9 @@ class AppController extends ChangeNotifier {
       final expectedHash = task.sha256;
       if (expectedHash != null && expectedHash.isNotEmpty) {
         task.status = DownloadStatus.verifying;
-        notifyListeners();
-        final digest = await sha256.bind(targetFile.openRead()).first;
-        if (digest.toString().toLowerCase() != expectedHash.toLowerCase()) {
+        _notifyDownloads();
+        final actualHash = await _fileSha256(targetFile.path);
+        if (actualHash.toLowerCase() != expectedHash.toLowerCase()) {
           await targetFile.delete();
           task.filePath = null;
           throw const AppGalleryException(
@@ -593,20 +686,20 @@ class AppController extends ChangeNotifier {
       task.status = DownloadStatus.completed;
       task.receivedBytes = await targetFile.length();
       task.progress = 1;
-      notifyListeners();
+      _notifyDownloads();
       if (autoInstall) {
         await installDownloaded(task.appId);
       }
     } on _DownloadCanceled {
       task.status = DownloadStatus.canceled;
       task.error = null;
-      notifyListeners();
+      _notifyDownloads();
     } catch (error) {
       task.status = DownloadStatus.failed;
       task.error = error is AppGalleryException
           ? error.message
           : 'Не удалось скачать файл';
-      notifyListeners();
+      _notifyDownloads();
       _emitMessage('Ошибка загрузки «${task.appName}»: ${task.error}');
       try {
         if (partFile != null && await partFile.exists()) {
@@ -640,6 +733,7 @@ class AppController extends ChangeNotifier {
       }
     } catch (_) {}
     downloads.removeWhere((_, task) => !task.isActive);
+    _notifyDownloads();
     notifyListeners();
     return removed;
   }
@@ -656,6 +750,14 @@ class AppController extends ChangeNotifier {
       timer.cancel();
     }
     _downloadClient.close();
+    downloadRevision.dispose();
     super.dispose();
   }
+}
+
+Future<String> _fileSha256(String path) {
+  return Isolate.run(() async {
+    final digest = await sha256.bind(File(path).openRead()).first;
+    return digest.toString();
+  });
 }

@@ -8,7 +8,7 @@ import 'appgallery_parser.dart';
 
 class AppGalleryClient {
   AppGalleryClient({http.Client? httpClient})
-      : _client = httpClient ?? http.Client();
+    : _client = httpClient ?? http.Client();
 
   static const String userAgent =
       'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 '
@@ -18,12 +18,18 @@ class AppGalleryClient {
   static const String _origin = 'https://appgallery.huawei.com';
   static const String _locale = 'ru';
   static const int serviceType = 20;
+  static const int _maxConcurrentRequests = 2;
+  static const Duration _minRequestGap = Duration(milliseconds: 250);
 
   final http.Client _client;
   final String _identityId = _generateUuid();
   final Map<String, String> _cookies = {};
   String? _interfaceCode;
   DateTime? _interfaceCodeTime;
+  Future<void>? _interfaceCodeFuture;
+  int _activeRequests = 0;
+  final List<Completer<void>> _requestQueue = [];
+  DateTime _lastRequestStarted = DateTime.fromMillisecondsSinceEpoch(0);
 
   static String _generateUuid() {
     final random = Random.secure();
@@ -42,7 +48,8 @@ class AppGalleryClient {
       'Origin': _origin,
       'Accept': 'application/json, text/plain, */*',
       'Identity-Id': _identityId,
-      'Interface-Code': '${_interfaceCode ?? 'null'}_${timestamp ?? DateTime.now().millisecondsSinceEpoch}',
+      'Interface-Code':
+          '${_interfaceCode ?? 'null'}_${timestamp ?? DateTime.now().millisecondsSinceEpoch}',
     };
     if (jsonBody) headers['Content-Type'] = 'application/json';
     if (_cookies.isNotEmpty) {
@@ -54,7 +61,8 @@ class AppGalleryClient {
   }
 
   void _captureCookies(http.BaseResponse response) {
-    final values = response.headersSplitValues['set-cookie'] ??
+    final values =
+        response.headersSplitValues['set-cookie'] ??
         (response.headers['set-cookie'] != null
             ? [response.headers['set-cookie']!]
             : const <String>[]);
@@ -70,26 +78,66 @@ class AppGalleryClient {
     }
   }
 
-  Future<void> _ensureInterfaceCode({bool force = false}) async {
+  Future<T> _gated<T>(Future<T> Function() action) async {
+    if (_activeRequests >= _maxConcurrentRequests) {
+      final waiter = Completer<void>();
+      _requestQueue.add(waiter);
+      await waiter.future;
+    }
+    _activeRequests++;
+    try {
+      final elapsed = DateTime.now().difference(_lastRequestStarted);
+      if (elapsed < _minRequestGap) {
+        await Future<void>.delayed(_minRequestGap - elapsed);
+      }
+      _lastRequestStarted = DateTime.now();
+      return await action();
+    } finally {
+      _activeRequests--;
+      if (_requestQueue.isNotEmpty) {
+        _requestQueue.removeAt(0).complete();
+      }
+    }
+  }
+
+  Future<void> _ensureInterfaceCode({bool force = false}) {
     final issued = _interfaceCodeTime;
     if (!force &&
         _interfaceCode != null &&
         issued != null &&
         DateTime.now().difference(issued) < const Duration(minutes: 10)) {
-      return;
+      return Future<void>.value();
     }
+    final pending = _interfaceCodeFuture;
+    if (pending != null) return pending;
+    final future = _fetchInterfaceCode();
+    _interfaceCodeFuture = future;
+    return future.whenComplete(() {
+      if (identical(_interfaceCodeFuture, future)) {
+        _interfaceCodeFuture = null;
+      }
+    });
+  }
+
+  Future<void> _fetchInterfaceCode() async {
     final timestamp = DateTime.now().millisecondsSinceEpoch;
     final uri = Uri.parse(
       '$_edgeHost/webedge/getInterfaceCode?zone=&locale=$_locale',
     );
     final headers = _headers(timestamp: timestamp, jsonBody: true);
-    final response = await _client
-        .post(
-          uri,
-          headers: headers,
-          body: jsonEncode({'params': <String, dynamic>{}, 'zone': '', 'locale': _locale}),
-        )
-        .timeout(const Duration(seconds: 30));
+    final response = await _gated(
+      () => _client
+          .post(
+            uri,
+            headers: headers,
+            body: jsonEncode({
+              'params': <String, dynamic>{},
+              'zone': '',
+              'locale': _locale,
+            }),
+          )
+          .timeout(const Duration(seconds: 30)),
+    );
     _captureCookies(response);
     if (response.statusCode != 200) {
       throw AppGalleryException(
@@ -110,12 +158,13 @@ class AppGalleryClient {
   }) async {
     await _ensureInterfaceCode();
     final timestamp = DateTime.now().millisecondsSinceEpoch;
-    final uri = Uri.parse('$_edgeHost/uowap/index').replace(
-      queryParameters: {...query, 'zone': '', 'locale': _locale},
+    final uri = Uri.parse('$_edgeHost/uowap/index')
+        .replace(queryParameters: {...query, 'zone': '', 'locale': _locale});
+    final response = await _gated(
+      () => _client
+          .get(uri, headers: _headers(timestamp: timestamp))
+          .timeout(const Duration(seconds: 30)),
     );
-    final response = await _client
-        .get(uri, headers: _headers(timestamp: timestamp))
-        .timeout(const Duration(seconds: 30));
     _captureCookies(response);
     final body = utf8.decode(response.bodyBytes).trim();
 

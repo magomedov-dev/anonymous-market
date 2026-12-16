@@ -20,7 +20,7 @@ class InstallButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final controller = AppScope.read(context);
     return AnimatedBuilder(
-      animation: controller,
+      animation: Listenable.merge([controller, controller.downloadRevision]),
       builder: (context, _) {
         final task = controller.downloads[app.appId];
         final installed = controller.installedForPackage(app.packageName);

@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import '../models/installed_app.dart';
 
 class InstallService {
-  static const MethodChannel _channel = MethodChannel('anonymous_market/native');
+  static const MethodChannel _channel = MethodChannel(
+    'anonymous_market/native',
+  );
 
   Future<List<InstalledApp>> getInstalledApps() async {
     final raw = await _channel.invokeMethod<List<dynamic>>('getInstalledApps');
@@ -14,15 +16,6 @@ class InstallService {
     for (final item in raw) {
       if (item is! Map) continue;
       final map = Map<String, dynamic>.from(item);
-      Uint8List? icon;
-      final encoded = map['iconBase64'];
-      if (encoded is String && encoded.isNotEmpty) {
-        try {
-          icon = base64Decode(encoded);
-        } on FormatException {
-          icon = null;
-        }
-      }
       result.add(
         InstalledApp(
           packageName: map['packageName']?.toString() ?? '',
@@ -30,11 +23,22 @@ class InstallService {
           versionCode: (map['versionCode'] as num?)?.toInt() ?? 0,
           label: map['label']?.toString() ?? '',
           isSystem: map['isSystem'] == true,
-          iconBytes: icon,
         ),
       );
     }
     return result;
+  }
+
+  Future<Uint8List?> getAppIcon(String packageName) async {
+    final encoded = await _channel.invokeMethod<String>('getAppIcon', {
+      'package': packageName,
+    });
+    if (encoded == null || encoded.isEmpty) return null;
+    try {
+      return base64Decode(encoded);
+    } on FormatException {
+      return null;
+    }
   }
 
   Future<bool> canInstallPackages() async {

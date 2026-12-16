@@ -22,7 +22,11 @@ class AppGalleryParser {
             parseStringValue(item['appid']) != null);
   }
 
-  static void _collectApps(dynamic node, List<MarketApp> out, Set<String> seen) {
+  static void _collectApps(
+    dynamic node,
+    List<MarketApp> out,
+    Set<String> seen,
+  ) {
     if (node is List) {
       for (final item in node) {
         _collectApps(item, out, seen);
@@ -82,7 +86,10 @@ class AppGalleryParser {
     return sections;
   }
 
-  AppCollection parseTabPage(Map<String, dynamic> json, {String? fallbackTitle}) {
+  AppCollection parseTabPage(
+    Map<String, dynamic> json, {
+    String? fallbackTitle,
+  }) {
     final apps = parseAppList(json);
     String? title = parseStringValue(json['name']);
     final layouts = json['layoutData'];
@@ -106,7 +113,9 @@ class AppGalleryParser {
     if (tabs is! List) return result;
     for (final raw in tabs) {
       if (raw is! Map) continue;
-      final id = parseStringValue(raw['tabId']) ?? parseStringValue(raw['returnTabId']);
+      final id =
+          parseStringValue(raw['tabId']) ??
+          parseStringValue(raw['returnTabId']);
       if (id == null) continue;
       result.add(
         HomeTab(
@@ -205,7 +214,8 @@ class AppGalleryParser {
             ]) {
               if (data[key] != null) raw[key] = data[key];
             }
-            raw['appVersionName'] = data['versionName'] ?? raw['appVersionName'];
+            raw['appVersionName'] =
+                data['versionName'] ?? raw['appVersionName'];
             raw['versionCode'] = data['versionCode'] ?? raw['versionCode'];
             raw['editorDescribe'] =
                 data['editorDescribe'] ?? raw['editorDescribe'];
@@ -265,8 +275,7 @@ class AppGalleryParser {
             }
             break;
           case 'detailappintrocard':
-            description =
-                parseStringValue(data['appIntro']) ?? description;
+            description = parseStringValue(data['appIntro']) ?? description;
             break;
           case 'detailprizecard':
             final title = parseStringValue(data['title']) ?? '';

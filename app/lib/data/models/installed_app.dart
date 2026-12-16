@@ -56,4 +56,11 @@ class DownloadTask {
       status == DownloadStatus.verifying;
 }
 
-enum DownloadStatus { queued, downloading, verifying, completed, failed, canceled }
+enum DownloadStatus {
+  queued,
+  downloading,
+  verifying,
+  completed,
+  failed,
+  canceled,
+}

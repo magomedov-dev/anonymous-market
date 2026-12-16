@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/app_icon.dart';
@@ -100,7 +102,10 @@ class _LibraryScreenState extends State<LibraryScreen> {
                                 ),
                               ),
                               Text(
-                                'Проверим версии в каталоге AppGallery',
+                                controller.updatesChecking &&
+                                        controller.updatesTotal > 0
+                                    ? 'Проверено ${controller.updatesChecked} из ${controller.updatesTotal}'
+                                    : 'Проверим версии в каталоге AppGallery',
                                 style: textTheme.bodySmall?.copyWith(
                                   color: scheme.onSecondaryContainer,
                                 ),
@@ -116,7 +121,9 @@ class _LibraryScreenState extends State<LibraryScreen> {
                               ? const SizedBox(
                                   width: 18,
                                   height: 18,
-                                  child: CircularProgressIndicator(strokeWidth: 2),
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
                                 )
                               : const Text('Проверить'),
                         ),
@@ -125,9 +132,14 @@ class _LibraryScreenState extends State<LibraryScreen> {
                   ),
                 ),
                 if (controller.updatesChecking)
-                  const Padding(
-                    padding: EdgeInsets.only(top: 8),
-                    child: LinearProgressIndicator(minHeight: 2),
+                  Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: LinearProgressIndicator(
+                      minHeight: 3,
+                      value: controller.updatesTotal > 0
+                          ? controller.updatesChecked / controller.updatesTotal
+                          : null,
+                    ),
                   ),
                 if (updates.isNotEmpty) ...[
                   const SectionHeader(title: 'Доступны обновления'),
@@ -151,8 +163,7 @@ class _LibraryScreenState extends State<LibraryScreen> {
                     child: EmptyState(
                       icon: Icons.download_done_outlined,
                       title: 'Нет установленных приложений',
-                      subtitle:
-                          'Установите приложение из каталога, и оно появится в этом разделе.',
+                      subtitle: 'Установите приложение из каталога, и оно появится в этом разделе.',
                     ),
                   )
                 else
@@ -161,11 +172,8 @@ class _LibraryScreenState extends State<LibraryScreen> {
                       installed: installedApp,
                       controller: controller,
                       resolving: _resolvingPackage == installedApp.packageName,
-                      onTap: () => _openInstalled(
-                        context,
-                        controller,
-                        installedApp,
-                      ),
+                      onTap: () =>
+                          _openInstalled(context, controller, installedApp),
                       onOpenDetails: () =>
                           _openInstalled(context, controller, installedApp),
                     ),
@@ -176,6 +184,23 @@ class _LibraryScreenState extends State<LibraryScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _InstalledIcon extends StatelessWidget {
+  const _InstalledIcon({required this.installed, required this.controller});
+
+  final InstalledApp installed;
+  final AppController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    return FutureBuilder<Uint8List?>(
+      future: controller.appIconFuture(installed.packageName),
+      builder: (context, snapshot) {
+        return AppIcon(bytes: snapshot.data, size: 58, name: installed.label);
+      },
     );
   }
 }
@@ -209,11 +234,7 @@ class _InstalledTile extends StatelessWidget {
           padding: const EdgeInsets.all(12),
           child: Row(
             children: [
-              AppIcon(
-                bytes: installed.iconBytes,
-                size: 58,
-                name: installed.label,
-              ),
+              _InstalledIcon(installed: installed, controller: controller),
               const SizedBox(width: 12),
               Expanded(
                 child: Column(

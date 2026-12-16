@@ -25,9 +25,15 @@ String? parseStringValue(dynamic value) {
 }
 
 String? appIdFromJson(Map<String, dynamic> json) {
-  final direct = parseStringValue(json['appid']) ?? parseStringValue(json['appId']);
+  final direct =
+      parseStringValue(json['appid']) ?? parseStringValue(json['appId']);
   if (direct != null) return direct;
-  for (final key in ['detailId', 'originalUri', 'shareUri', 'relatedDetailId']) {
+  for (final key in [
+    'detailId',
+    'originalUri',
+    'shareUri',
+    'relatedDetailId',
+  ]) {
     final raw = parseStringValue(json[key]);
     if (raw == null) continue;
     final match = RegExp(r'app\|(C\d+)').firstMatch(raw);

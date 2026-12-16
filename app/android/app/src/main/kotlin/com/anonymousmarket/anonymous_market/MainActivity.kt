@@ -12,6 +12,8 @@ import android.graphics.Canvas
 import android.graphics.drawable.Drawable
 import android.net.Uri
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.util.Base64
 import io.flutter.embedding.android.FlutterActivity
@@ -29,7 +31,15 @@ class MainActivity : FlutterActivity() {
             .setMethodCallHandler { call, result ->
                 try {
                     when (call.method) {
-                        "getInstalledApps" -> result.success(getInstalledApps())
+                        "getInstalledApps" -> runInBackground(result) { getInstalledApps() }
+                        "getAppIcon" -> {
+                            val pkg = call.argument<String>("package")
+                            if (pkg.isNullOrBlank()) {
+                                result.success(null)
+                            } else {
+                                runInBackground(result) { getAppIcon(pkg) }
+                            }
+                        }
                         "canInstallPackages" -> result.success(canInstallPackages())
                         "openInstallSettings" -> {
                             openInstallSettings()
@@ -37,10 +47,13 @@ class MainActivity : FlutterActivity() {
                         }
                         "installApk" -> {
                             val path = call.argument<String>("path")
-                            if (path.isNullOrBlank()) {
-                                result.error("ARG", "Не указан путь к APK", null)
-                            } else {
-                                result.success(installApk(path))
+                            when {
+                                path.isNullOrBlank() -> result.error("ARG", "Не указан путь к APK", null)
+                                !canInstallPackages() -> {
+                                    openInstallSettings()
+                                    result.success("permission_required")
+                                }
+                                else -> runInBackground(result) { installApk(path) }
                             }
                         }
                         "openApp" -> result.success(openApp(call.argument<String>("package") ?: ""))
@@ -51,6 +64,19 @@ class MainActivity : FlutterActivity() {
                     result.error("NATIVE", e.message ?: "Ошибка", null)
                 }
             }
+    }
+
+    private fun runInBackground(result: MethodChannel.Result, block: () -> Any?) {
+        Thread {
+            try {
+                val value = block()
+                Handler(Looper.getMainLooper()).post { result.success(value) }
+            } catch (e: Exception) {
+                Handler(Looper.getMainLooper()).post {
+                    result.error("NATIVE", e.message ?: "Ошибка", null)
+                }
+            }
+        }.start()
     }
 
     private fun canInstallPackages(): Boolean {
@@ -66,16 +92,13 @@ class MainActivity : FlutterActivity() {
             val intent = Intent(
                 Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                 Uri.parse("package:$packageName")
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            )
             startActivity(intent)
         }
     }
 
     private fun installApk(path: String): String {
-        if (!canInstallPackages()) {
-            openInstallSettings()
-            return "permission_required"
-        }
+        if (!canInstallPackages()) return "permission_required"
         val file = File(path)
         if (!file.exists()) return "missing_file"
         val installer = packageManager.packageInstaller
@@ -93,7 +116,7 @@ class MainActivity : FlutterActivity() {
             }
         } catch (e: Exception) {
             session.abandon()
-            throw e
+            return "error: ${e.message}"
         }
         val intent = Intent(this, InstallResultReceiver::class.java)
         val flags = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -121,6 +144,14 @@ class MainActivity : FlutterActivity() {
         return true
     }
 
+    private fun getAppIcon(packageName: String): String? {
+        return try {
+            drawableToPng(packageManager.getApplicationIcon(packageName))
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     private fun getInstalledApps(): List<Map<String, Any?>> {
         val pm = packageManager
         val packages = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -133,6 +164,9 @@ class MainActivity : FlutterActivity() {
         val result = mutableListOf<Map<String, Any?>>()
         for (app in packages) {
             if (app.packageName == packageName) continue
+            val isSystem = (app.flags and ApplicationInfo.FLAG_SYSTEM) != 0
+            val isUpdatedSystem = (app.flags and ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
+            if (isSystem && !isUpdatedSystem) continue
             if (pm.getLaunchIntentForPackage(app.packageName) == null) continue
             val packageInfo = try {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -150,19 +184,13 @@ class MainActivity : FlutterActivity() {
                 @Suppress("DEPRECATION")
                 packageInfo.versionCode.toLong()
             }
-            val iconBase64 = try {
-                drawableToPng(pm.getApplicationIcon(app))
-            } catch (e: Exception) {
-                null
-            }
             result.add(
                 mapOf(
                     "packageName" to app.packageName,
                     "versionName" to (packageInfo.versionName ?: ""),
                     "versionCode" to versionCode,
                     "label" to pm.getApplicationLabel(app).toString(),
-                    "isSystem" to ((app.flags and ApplicationInfo.FLAG_SYSTEM) != 0),
-                    "iconBase64" to iconBase64
+                    "isSystem" to false
                 )
             )
         }

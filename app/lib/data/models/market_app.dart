@@ -48,41 +48,84 @@ class MarketApp {
     if (score != null && score > 0) return score;
     final stars = parseDoubleValue(json['stars']);
     if (stars != null && stars > 0) return stars;
+    final rating = parseDoubleValue(json['rating']);
+    if (rating != null && rating > 0) return rating;
     return null;
   }
 
   factory MarketApp.fromJson(Map<String, dynamic> json) {
     final appId = appIdFromJson(json);
-    final packageName = parseStringValue(json['package']) ?? '';
+    final packageName =
+        parseStringValue(json['package']) ??
+        parseStringValue(json['packageName']) ??
+        '';
     final name = parseStringValue(json['name']) ?? packageName;
     if (appId == null) {
       throw const FormatException('В элементе приложения нет appId');
     }
     final fullSize = parseIntValue(json['fullSize']);
     final size = parseIntValue(json['size']);
+    final sizeBytes = parseIntValue(json['sizeBytes']);
     return MarketApp(
       appId: appId,
       packageName: packageName,
       name: name,
       iconUrl:
-          parseStringValue(json['icon']) ?? parseStringValue(json['icoUri']) ?? '',
+          parseStringValue(json['icon']) ??
+          parseStringValue(json['icoUri']) ??
+          parseStringValue(json['iconUrl']) ??
+          '',
       developer: parseStringValue(json['developer']),
-      category: parseStringValue(json['kindName']) ?? parseStringValue(json['tagName']),
+      category:
+          parseStringValue(json['kindName']) ??
+          parseStringValue(json['tagName']) ??
+          parseStringValue(json['category']),
       shortDescription:
-          parseStringValue(json['editorDescribe']) ?? parseStringValue(json['memo']),
+          parseStringValue(json['editorDescribe']) ??
+          parseStringValue(json['memo']) ??
+          parseStringValue(json['shortDescription']),
       rating: _ratingFrom(json),
       sizeDesc: parseStringValue(json['sizeDesc']),
-      sizeBytes: (fullSize != null && fullSize > 0) ? fullSize : size,
+      sizeBytes: (fullSize != null && fullSize > 0)
+          ? fullSize
+          : (size != null && size > 0 ? size : sizeBytes),
       versionName:
           parseStringValue(json['appVersionName']) ??
           parseStringValue(json['versionName']) ??
           parseStringValue(json['version']),
       versionCode: parseIntValue(json['versionCode']),
-      installsText: parseStringValue(json['downCountDesc']),
-      minAge: parseStringValue(json['gradeDesc']) ?? parseStringValue(json['minAge']),
+      installsText:
+          parseStringValue(json['downCountDesc']) ??
+          parseStringValue(json['installsText']),
+      minAge:
+          parseStringValue(json['gradeDesc']) ??
+          parseStringValue(json['minAge']),
       sha256: parseStringValue(json['sha256']),
       detailId: parseStringValue(json['detailId']),
       tagName: parseStringValue(json['tagName']),
+    );
+  }
+
+  MarketApp withFallback(MarketApp? fallback) {
+    if (fallback == null) return this;
+    return MarketApp(
+      appId: appId,
+      packageName: packageName.isNotEmpty ? packageName : fallback.packageName,
+      name: name.isNotEmpty ? name : fallback.name,
+      iconUrl: iconUrl.isNotEmpty ? iconUrl : fallback.iconUrl,
+      developer: developer ?? fallback.developer,
+      category: category ?? fallback.category,
+      shortDescription: shortDescription ?? fallback.shortDescription,
+      rating: rating ?? fallback.rating,
+      sizeDesc: sizeDesc ?? fallback.sizeDesc,
+      sizeBytes: sizeBytes ?? fallback.sizeBytes,
+      versionName: versionName ?? fallback.versionName,
+      versionCode: versionCode ?? fallback.versionCode,
+      installsText: installsText ?? fallback.installsText,
+      minAge: minAge ?? fallback.minAge,
+      sha256: sha256 ?? fallback.sha256,
+      detailId: detailId ?? fallback.detailId,
+      tagName: tagName ?? fallback.tagName,
     );
   }
 
@@ -108,7 +151,9 @@ class MarketApp {
 
   @override
   bool operator ==(Object other) =>
-      other is MarketApp && other.appId == appId && other.packageName == packageName;
+      other is MarketApp &&
+      other.appId == appId &&
+      other.packageName == packageName;
 
   @override
   int get hashCode => Object.hash(appId, packageName);

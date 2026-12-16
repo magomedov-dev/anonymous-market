@@ -30,7 +30,40 @@ void main() {
     expect(app.sizeBytes, 394365822);
     expect(app.rating, 3.9);
     expect(app.category, 'Шопинг');
-    expect(app.downloadUrl, 'https://appgallery.cloud.huawei.com/appdl/C101183325');
+    expect(
+      app.downloadUrl,
+      'https://appgallery.cloud.huawei.com/appdl/C101183325',
+    );
+  });
+
+  test('сохраняет и восстанавливает приложение из кэша', () {
+    final original = MarketApp.fromJson({
+      'appid': 'C1',
+      'name': 'Приложение',
+      'package': 'ru.example.app',
+      'icon': 'https://example.com/icon.png',
+      'appVersionName': '1.2.3',
+      'versionCode': 123,
+      'size': 1000,
+      'sizeDesc': '1 КБ',
+      'score': '4,6',
+      'tagName': 'Инструменты',
+      'memo': 'Описание',
+      'downCountDesc': '1 млн установок',
+      'sha256': 'hash',
+      'detailId': 'app|C1',
+    });
+    final restored = MarketApp.fromJson(original.toJson());
+    expect(restored.appId, original.appId);
+    expect(restored.packageName, original.packageName);
+    expect(restored.iconUrl, original.iconUrl);
+    expect(restored.rating, original.rating);
+    expect(restored.category, original.category);
+    expect(restored.shortDescription, original.shortDescription);
+    expect(restored.sizeBytes, original.sizeBytes);
+    expect(restored.versionName, original.versionName);
+    expect(restored.versionCode, original.versionCode);
+    expect(restored.installsText, original.installsText);
   });
 
   test('собирает приложения из вложенных списков и убирает дубликаты', () {
@@ -224,7 +257,10 @@ void main() {
 
     expect(groups, hasLength(2));
     expect(groups.first.title, 'Приложения');
-    expect(groups.first.categories.map((item) => item.id), ['finance', 'social']);
+    expect(groups.first.categories.map((item) => item.id), [
+      'finance',
+      'social',
+    ]);
     expect(groups.last.title, 'Игры');
   });
 
@@ -237,11 +273,7 @@ void main() {
           'dataList': [
             {
               'list': [
-                {
-                  'appid': 'C1',
-                  'name': 'Первое',
-                  'package': 'ru.first',
-                },
+                {'appid': 'C1', 'name': 'Первое', 'package': 'ru.first'},
               ],
             },
           ],
