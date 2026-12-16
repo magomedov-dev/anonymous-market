@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/app_scope.dart';
+import '../../core/widgets/brand_mark.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
@@ -70,7 +71,9 @@ class SettingsScreen extends StatelessWidget {
                       SwitchListTile(
                         contentPadding: EdgeInsets.zero,
                         title: const Text('Динамические цвета'),
-                        subtitle: const Text('Использовать цвета обоев Android 12+'),
+                        subtitle: const Text(
+                          'Использовать цвета обоев Android 12+',
+                        ),
                         value: controller.dynamicColor,
                         onChanged: controller.setDynamicColor,
                       ),
@@ -159,18 +162,7 @@ class SettingsScreen extends StatelessWidget {
                     children: [
                       Row(
                         children: [
-                          Container(
-                            width: 44,
-                            height: 44,
-                            decoration: BoxDecoration(
-                              color: scheme.primary,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Icon(
-                              Icons.storefront_rounded,
-                              color: scheme.onPrimary,
-                            ),
-                          ),
+                          const BrandMark(size: 44),
                           const SizedBox(width: 12),
                           Column(
                             crossAxisAlignment: CrossAxisAlignment.start,

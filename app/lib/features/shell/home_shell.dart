@@ -18,6 +18,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> {
   int _index = 0;
+  final Set<int> _visited = {0};
   bool _attached = false;
   late AppController _controller;
   int _lastMessageSeq = 0;
@@ -53,6 +54,13 @@ class _HomeShellState extends State<HomeShell> {
     super.dispose();
   }
 
+  void _selectTab(int index) {
+    setState(() {
+      _index = index;
+      _visited.add(index);
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final controller = AppScope.read(context);
@@ -64,11 +72,21 @@ class _HomeShellState extends State<HomeShell> {
             index: _index,
             children: [
               HomeScreen(
-                onSearchTap: () => setState(() => _index = 3),
+                onSearchTap: () => _selectTab(3),
+                onCategoriesTap: () => _selectTab(1),
               ),
-              const CategoriesScreen(),
-              const LibraryScreen(),
-              const SearchScreen(),
+              if (_visited.contains(1))
+                const CategoriesScreen()
+              else
+                const SizedBox.shrink(),
+              if (_visited.contains(2))
+                const LibraryScreen()
+              else
+                const SizedBox.shrink(),
+              if (_visited.contains(3))
+                const SearchScreen()
+              else
+                const SizedBox.shrink(),
             ],
           ),
           if (_toast != null)
@@ -88,9 +106,8 @@ class _HomeShellState extends State<HomeShell> {
                     ),
                     child: Text(
                       _toast!,
-                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                        color: scheme.onInverseSurface,
-                      ),
+                      style: Theme.of(context).textTheme.bodyMedium
+                          ?.copyWith(color: scheme.onInverseSurface),
                     ),
                   ),
                 ),
@@ -104,7 +121,7 @@ class _HomeShellState extends State<HomeShell> {
           final updates = controller.availableUpdates.length;
           return NavigationBar(
             selectedIndex: _index,
-            onDestinationSelected: (index) => setState(() => _index = index),
+            onDestinationSelected: _selectTab,
             destinations: [
               const NavigationDestination(
                 icon: Icon(Icons.home_outlined),

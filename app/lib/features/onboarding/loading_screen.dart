@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../../core/widgets/brand_mark.dart';
+
 class LoadingScreen extends StatelessWidget {
   const LoadingScreen({super.key});
 
@@ -12,28 +14,20 @@ class LoadingScreen extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 96,
-              height: 96,
-              decoration: BoxDecoration(
-                color: scheme.primaryContainer,
-                borderRadius: BorderRadius.circular(28),
-              ),
-              child: Icon(
-                Icons.storefront_rounded,
-                size: 52,
-                color: scheme.onPrimaryContainer,
-              ),
-            ),
+            const BrandMark(size: 96),
             const SizedBox(height: 20),
             Text(
               'Anonymous Market',
-              style: textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700),
+              style: textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
             ),
             const SizedBox(height: 8),
             Text(
               'Подготовка каталога…',
-              style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
             const SizedBox(height: 24),
             const SizedBox(

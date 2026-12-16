@@ -2,14 +2,22 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/widgets/app_scope.dart';
 import '../../core/widgets/app_tiles.dart';
+import '../../core/widgets/brand_mark.dart';
 import '../../data/models/market_app.dart';
+import '../categories/categories_screen.dart' show categoryIcon;
+import '../categories/category_apps_screen.dart';
 import '../details/app_detail_screen.dart';
 import '../settings/settings_screen.dart';
 
 class HomeScreen extends StatelessWidget {
-  const HomeScreen({super.key, required this.onSearchTap});
+  const HomeScreen({
+    super.key,
+    required this.onSearchTap,
+    required this.onCategoriesTap,
+  });
 
   final VoidCallback onSearchTap;
+  final VoidCallback onCategoriesTap;
 
   void _openDetails(BuildContext context, MarketApp app) {
     Navigator.of(context).push(
@@ -28,10 +36,12 @@ class HomeScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
-          final showLoading = controller.homeLoading &&
+          final showLoading =
+              controller.homeLoading &&
               controller.curatedApps.isEmpty &&
               controller.homeSections.isEmpty;
-          final showError = !showLoading &&
+          final showError =
+              !showLoading &&
               controller.homeError != null &&
               controller.curatedApps.isEmpty &&
               controller.homeSections.isEmpty;
@@ -45,28 +55,17 @@ class HomeScreen extends StatelessWidget {
                   titleSpacing: 16,
                   title: Row(
                     children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          color: scheme.primary,
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: Icon(
-                          Icons.storefront_rounded,
-                          size: 22,
-                          color: scheme.onPrimary,
-                        ),
-                      ),
-                      const SizedBox(width: 10),
+                      const BrandMark(size: 40),
+                      const SizedBox(width: 12),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text(
                             'Anonymous Market',
-                            style: textTheme.titleMedium?.copyWith(
-                              fontWeight: FontWeight.w700,
+                            style: textTheme.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0,
                             ),
                           ),
                           Text(
@@ -109,7 +108,10 @@ class HomeScreen extends StatelessWidget {
                           ),
                           child: Row(
                             children: [
-                              Icon(Icons.search_rounded, color: scheme.onSurfaceVariant),
+                              Icon(
+                                Icons.search_rounded,
+                                color: scheme.onSurfaceVariant,
+                              ),
                               const SizedBox(width: 12),
                               Expanded(
                                 child: Text(
@@ -123,6 +125,52 @@ class HomeScreen extends StatelessWidget {
                           ),
                         ),
                       ),
+                    ),
+                  ),
+                ),
+                SliverToBoxAdapter(
+                  child: SizedBox(
+                    height: 46,
+                    child: ListView(
+                      scrollDirection: Axis.horizontal,
+                      padding: const EdgeInsets.symmetric(horizontal: 16),
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(right: 8),
+                          child: ActionChip(
+                            avatar: const Icon(
+                              Icons.grid_view_rounded,
+                              size: 18,
+                            ),
+                            label: const Text('Все категории'),
+                            onPressed: onCategoriesTap,
+                          ),
+                        ),
+                        for (final category in [
+                          for (final group in controller.categoryGroups)
+                            ...group.categories,
+                        ].take(18))
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ActionChip(
+                              avatar: Icon(
+                                categoryIcon(category.name),
+                                size: 18,
+                              ),
+                              label: Text(category.name),
+                              onPressed: () {
+                                Navigator.of(context).push(
+                                  MaterialPageRoute<void>(
+                                    builder: (_) => CategoryAppsScreen(
+                                      tabId: category.id,
+                                      title: category.name,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),

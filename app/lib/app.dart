@@ -19,11 +19,8 @@ class _MarketAppState extends State<MarketApp> with WidgetsBindingObserver {
   late final AppController _controller;
   late (bool, ThemeMode, bool) _configuration;
 
-  (bool, ThemeMode, bool) get _currentConfiguration => (
-    _controller.ready,
-    _controller.themeMode,
-    _controller.dynamicColor,
-  );
+  (bool, ThemeMode, bool) get _currentConfiguration =>
+      (_controller.ready, _controller.themeMode, _controller.dynamicColor);
 
   @override
   void initState() {

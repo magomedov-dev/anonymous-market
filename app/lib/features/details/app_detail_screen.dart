@@ -8,6 +8,7 @@ import '../../data/api/appgallery_parser.dart';
 import '../../data/models/app_details.dart';
 import '../../data/models/installed_app.dart';
 import '../../data/models/market_app.dart';
+import '../../state/app_controller.dart';
 
 class AppDetailScreen extends StatefulWidget {
   const AppDetailScreen({super.key, required this.appId, this.initialApp});
@@ -41,7 +42,10 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
       _error = null;
     });
     try {
-      final details = await controller.fetchAppDetails(widget.appId, force: force);
+      final details = await controller.fetchAppDetails(
+        widget.appId,
+        force: force,
+      );
       if (!mounted) return;
       setState(() => _details = details);
     } catch (error) {
@@ -61,7 +65,9 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
     final controller = AppScope.read(context);
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
-    final app = _details?.app ?? widget.initialApp;
+    final app = (_details?.app ?? widget.initialApp)?.withFallback(
+      widget.initialApp,
+    );
     return Scaffold(
       appBar: AppBar(
         title: Text(
@@ -70,9 +76,8 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
           overflow: TextOverflow.ellipsis,
         ),
       ),
-      body: ListenableBuilder(
-        listenable: controller,
-        builder: (context, _) {
+      body: Builder(
+        builder: (context) {
           if (_loading && _details == null) {
             return const Center(child: CircularProgressIndicator());
           }
@@ -92,97 +97,78 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
           if (details == null || app == null) {
             return const SizedBox.shrink();
           }
-          final task = controller.downloads[app.appId];
-          final installed = controller.installedForPackage(app.packageName);
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
             children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppIcon(url: app.iconUrl, size: 96, name: app.name, radius: 24),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          app.name,
-                          style: textTheme.headlineSmall?.copyWith(
-                            fontWeight: FontWeight.w700,
-                            height: 1.15,
-                          ),
-                        ),
-                        if ((app.developer ?? '').isNotEmpty) ...[
-                          const SizedBox(height: 4),
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: scheme.surfaceContainerLow,
+                  borderRadius: BorderRadius.circular(28),
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    AppIcon(
+                      url: app.iconUrl,
+                      size: 92,
+                      name: app.name,
+                      radius: 24,
+                    ),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
                           Text(
-                            app.developer!,
-                            style: textTheme.bodyMedium?.copyWith(
-                              color: scheme.primary,
-                              fontWeight: FontWeight.w600,
+                            app.name,
+                            style: textTheme.headlineSmall?.copyWith(
+                              fontWeight: FontWeight.w700,
+                              height: 1.15,
                             ),
                           ),
-                        ],
-                        const SizedBox(height: 8),
-                        Wrap(
-                          spacing: 12,
-                          runSpacing: 4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            RatingRow(rating: app.rating),
-                            if ((app.installsText ?? '').isNotEmpty)
-                              Text(
-                                app.installsText!,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
+                          if ((app.developer ?? '').isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text(
+                              app.developer!,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: scheme.primary,
+                                fontWeight: FontWeight.w600,
                               ),
-                            if ((app.minAge ?? '').isNotEmpty)
-                              Text(
-                                app.minAge!,
-                                style: textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
+                            ),
                           ],
-                        ),
-                      ],
+                          const SizedBox(height: 8),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 4,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            children: [
+                              if (app.rating != null)
+                                RatingRow(rating: app.rating),
+                              if ((app.installsText ?? '').isNotEmpty)
+                                Text(
+                                  app.installsText!,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                              if ((app.minAge ?? '').isNotEmpty)
+                                Text(
+                                  app.minAge!,
+                                  style: textTheme.bodySmall?.copyWith(
+                                    color: scheme.onSurfaceVariant,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
               const SizedBox(height: 20),
-              InstallButton(app: app, fullWidth: true),
-              if (task != null && task.status == DownloadStatus.failed)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    task.error ?? 'Ошибка загрузки',
-                    style: textTheme.bodySmall?.copyWith(color: scheme.error),
-                  ),
-                ),
-              if (task != null && task.status == DownloadStatus.canceled)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    'Загрузка отменена',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
-              if (installed != null &&
-                  controller.hasUpdateFor(app) &&
-                  app.versionName != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: 10),
-                  child: Text(
-                    'Установлена версия ${installed.versionName}, в каталоге — ${app.versionName}',
-                    style: textTheme.bodySmall?.copyWith(
-                      color: scheme.onSurfaceVariant,
-                    ),
-                  ),
-                ),
+              _InstallSection(controller: controller, app: app),
               const SizedBox(height: 18),
               Wrap(
                 spacing: 10,
@@ -209,7 +195,9 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                 const SizedBox(height: 24),
                 Text(
                   'Скриншоты',
-                  style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 12),
                 SizedBox(
@@ -236,16 +224,17 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                             }
                             return child;
                           },
-                          errorBuilder: (context, error, stackTrace) => Container(
-                            width: 168,
-                            height: 300,
-                            color: scheme.surfaceContainerHighest,
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.broken_image_outlined,
-                              color: scheme.onSurfaceVariant,
-                            ),
-                          ),
+                          errorBuilder: (context, error, stackTrace) =>
+                              Container(
+                                width: 168,
+                                height: 300,
+                                color: scheme.surfaceContainerHighest,
+                                alignment: Alignment.center,
+                                child: Icon(
+                                  Icons.broken_image_outlined,
+                                  color: scheme.onSurfaceVariant,
+                                ),
+                              ),
                         ),
                       );
                     },
@@ -271,7 +260,8 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                         Align(
                           alignment: Alignment.centerLeft,
                           child: TextButton(
-                            onPressed: () => setState(() => _expanded = !_expanded),
+                            onPressed: () =>
+                                setState(() => _expanded = !_expanded),
                             child: Text(
                               _expanded ? 'Свернуть' : 'Показать полностью',
                             ),
@@ -295,7 +285,9 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                 const SizedBox(height: 24),
                 Text(
                   'Отзывы',
-                  style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700),
+                  style: textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 const SizedBox(height: 10),
                 for (final review in details.reviews.take(4)) ...[
@@ -312,7 +304,10 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                                 backgroundColor: scheme.secondaryContainer,
                                 child: Text(
                                   review.author.trim().isNotEmpty
-                                      ? review.author.trim().substring(0, 1).toUpperCase()
+                                      ? review.author
+                                            .trim()
+                                            .substring(0, 1)
+                                            .toUpperCase()
                                       : '?',
                                   style: textTheme.labelMedium?.copyWith(
                                     color: scheme.onSecondaryContainer,
@@ -348,7 +343,9 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                             const SizedBox(height: 10),
                             Text(
                               review.text,
-                              style: textTheme.bodyMedium?.copyWith(height: 1.4),
+                              style: textTheme.bodyMedium?.copyWith(
+                                height: 1.4,
+                              ),
                             ),
                           ],
                         ],
@@ -363,8 +360,14 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                 title: 'Сведения',
                 child: Column(
                   children: [
-                    _InfoRow(label: 'Разработчик', value: details.app.developer ?? '—'),
-                    _InfoRow(label: 'Версия', value: details.app.versionName ?? '—'),
+                    _InfoRow(
+                      label: 'Разработчик',
+                      value: details.app.developer ?? '—',
+                    ),
+                    _InfoRow(
+                      label: 'Версия',
+                      value: details.app.versionName ?? '—',
+                    ),
                     _InfoRow(
                       label: 'Обновлено',
                       value: details.releaseDate ?? '—',
@@ -403,7 +406,9 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
                           spacing: 8,
                           runSpacing: 8,
                           children: [
-                            for (final permission in details.permissions.take(12))
+                            for (final permission in details.permissions.take(
+                              12,
+                            ))
                               Chip(label: Text(permission)),
                           ],
                         ),
@@ -416,6 +421,62 @@ class _AppDetailScreenState extends State<AppDetailScreen> {
           );
         },
       ),
+    );
+  }
+}
+
+class _InstallSection extends StatelessWidget {
+  const _InstallSection({required this.controller, required this.app});
+
+  final AppController controller;
+  final MarketApp app;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final textTheme = Theme.of(context).textTheme;
+    return AnimatedBuilder(
+      animation: Listenable.merge([controller, controller.downloadRevision]),
+      builder: (context, _) {
+        final task = controller.downloads[app.appId];
+        final installed = controller.installedForPackage(app.packageName);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            InstallButton(app: app, fullWidth: true),
+            if (task != null && task.status == DownloadStatus.failed)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  task.error ?? 'Ошибка загрузки',
+                  style: textTheme.bodySmall?.copyWith(color: scheme.error),
+                ),
+              ),
+            if (task != null && task.status == DownloadStatus.canceled)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  'Загрузка отменена',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            if (installed != null &&
+                controller.hasUpdateFor(app) &&
+                app.versionName != null)
+              Padding(
+                padding: const EdgeInsets.only(top: 10),
+                child: Text(
+                  'Установлена версия ${installed.versionName}, в каталоге — ${app.versionName}',
+                  style: textTheme.bodySmall?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -442,9 +503,8 @@ class _InfoPill extends StatelessWidget {
           const SizedBox(width: 6),
           Text(
             label,
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: scheme.onSurfaceVariant,
-            ),
+            style: Theme.of(context).textTheme.labelMedium
+                ?.copyWith(color: scheme.onSurfaceVariant),
           ),
         ],
       ),
@@ -468,9 +528,8 @@ class _DetailCard extends StatelessWidget {
           children: [
             Text(
               title,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-              ),
+              style: Theme.of(context).textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.w700),
             ),
             const SizedBox(height: 10),
             child,
@@ -500,13 +559,17 @@ class _InfoRow extends StatelessWidget {
             width: 130,
             child: Text(
               label,
-              style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+              style: textTheme.bodyMedium?.copyWith(
+                color: scheme.onSurfaceVariant,
+              ),
             ),
           ),
           Expanded(
             child: Text(
               value,
-              style: textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w500),
+              style: textTheme.bodyMedium?.copyWith(
+                fontWeight: FontWeight.w500,
+              ),
             ),
           ),
         ],

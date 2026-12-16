@@ -60,7 +60,9 @@ class _CategoryAppsScreenState extends State<CategoryAppsScreen> {
       );
       if (!mounted) return;
       final seen = _apps.map((app) => app.appId).toSet();
-      final incoming = collection.apps.where((app) => seen.add(app.appId)).toList();
+      final incoming = collection.apps
+          .where((app) => seen.add(app.appId))
+          .toList();
       setState(() {
         _apps.addAll(incoming);
         _page = nextPage;

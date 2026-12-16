@@ -33,13 +33,17 @@ class SectionHeader extends StatelessWidget {
               children: [
                 Text(
                   title,
-                  style: textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                  style: textTheme.titleLarge?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
                 ),
                 if (subtitle != null) ...[
                   const SizedBox(height: 2),
                   Text(
                     subtitle!,
-                    style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
                   ),
                 ],
               ],
@@ -74,28 +78,44 @@ class AppCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Center(
-                  child: AppIcon(url: app.iconUrl, size: 84, name: app.name),
+                  child: AppIcon(url: app.iconUrl, size: 80, name: app.name),
                 ),
-                const SizedBox(height: 10),
-                Text(
-                  app.name,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.w600,
-                    height: 1.15,
+                const SizedBox(height: 8),
+                SizedBox(
+                  height: 36,
+                  child: Text(
+                    app.name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w600,
+                      height: 1.15,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),
-                RatingRow(rating: app.rating, compact: true),
-                const SizedBox(height: 2),
-                Text(
-                  app.displayCategory.isNotEmpty ? app.displayCategory : (app.sizeDesc ?? ''),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                SizedBox(
+                  height: 22,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: RatingRow(rating: app.rating, compact: true),
+                  ),
                 ),
-                const SizedBox(height: 8),
+                const SizedBox(height: 2),
+                SizedBox(
+                  height: 16,
+                  child: Text(
+                    app.displayCategory.isNotEmpty
+                        ? app.displayCategory
+                        : (app.sizeDesc ?? ''),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: textTheme.bodySmall?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                  ),
+                ),
+                const Spacer(),
                 SizedBox(
                   width: double.infinity,
                   child: InstallButton(app: app, compact: true),
@@ -148,7 +168,9 @@ class AppListTile extends StatelessWidget {
                       app.name,
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
-                      style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+                      style: textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 2),
                     if (secondary.isNotEmpty)
@@ -156,23 +178,29 @@ class AppListTile extends StatelessWidget {
                         secondary,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                        style: textTheme.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
                       ),
                     const SizedBox(height: 4),
-                    if (showDescription && (app.shortDescription ?? '').isNotEmpty)
+                    if (showDescription &&
+                        (app.shortDescription ?? '').isNotEmpty)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 4),
                         child: Text(
                           app.shortDescription!,
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
-                          style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
+                          style: textTheme.bodySmall?.copyWith(
+                            color: scheme.onSurfaceVariant,
+                          ),
                         ),
                       ),
                     Row(
                       children: [
                         RatingRow(rating: app.rating, compact: true),
-                        if (app.versionName != null && app.versionName!.isNotEmpty) ...[
+                        if (app.versionName != null &&
+                            app.versionName!.isNotEmpty) ...[
                           const SizedBox(width: 8),
                           Flexible(
                             child: Text(
@@ -237,14 +265,18 @@ class EmptyState extends StatelessWidget {
             Text(
               title,
               textAlign: TextAlign.center,
-              style: textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600),
+              style: textTheme.titleMedium?.copyWith(
+                fontWeight: FontWeight.w600,
+              ),
             ),
             if (subtitle != null) ...[
               const SizedBox(height: 6),
               Text(
                 subtitle!,
                 textAlign: TextAlign.center,
-                style: textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant),
+                style: textTheme.bodyMedium?.copyWith(
+                  color: scheme.onSurfaceVariant,
+                ),
               ),
             ],
             if (action != null) ...[const SizedBox(height: 16), action!],

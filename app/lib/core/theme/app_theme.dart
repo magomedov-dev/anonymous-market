@@ -9,10 +9,7 @@ class AppTheme {
 
   static ThemeData dark(ColorScheme? dynamicScheme) => _base(
     dynamicScheme ??
-        ColorScheme.fromSeed(
-          seedColor: seedColor,
-          brightness: Brightness.dark,
-        ),
+        ColorScheme.fromSeed(seedColor: seedColor, brightness: Brightness.dark),
   );
 
   static ThemeData _base(ColorScheme scheme) {
@@ -23,7 +20,7 @@ class AppTheme {
     );
     final textTheme = isDark ? typography.white : typography.black;
     const rounded = RoundedRectangleBorder(
-      borderRadius: BorderRadius.all(Radius.circular(24)),
+      borderRadius: BorderRadius.all(Radius.circular(28)),
     );
 
     return ThemeData(
@@ -46,7 +43,13 @@ class AppTheme {
         surfaceTintColor: scheme.surfaceTint,
         elevation: 0,
         scrolledUnderElevation: 2,
+        toolbarHeight: 64,
         centerTitle: false,
+        titleTextStyle: textTheme.titleLarge?.copyWith(
+          fontWeight: FontWeight.w600,
+          color: scheme.onSurface,
+          letterSpacing: 0,
+        ),
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
           statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
@@ -130,10 +133,18 @@ class AppTheme {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(28)),
       ),
       chipTheme: ChipThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-        side: BorderSide(color: scheme.outlineVariant),
+        shape: const StadiumBorder(),
+        side: BorderSide.none,
+        backgroundColor: scheme.surfaceContainerHigh,
+        selectedColor: scheme.secondaryContainer,
+        labelStyle: textTheme.labelLarge?.copyWith(
+          fontWeight: FontWeight.w500,
+          color: scheme.onSurface,
+        ),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
       ),
       filledButtonTheme: FilledButtonThemeData(
+        variant: StyleVariant.material3Expressive,
         style: FilledButton.styleFrom(
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -141,6 +152,7 @@ class AppTheme {
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
+        variant: StyleVariant.material3Expressive,
         style: OutlinedButton.styleFrom(
           minimumSize: const Size(64, 48),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
@@ -148,13 +160,17 @@ class AppTheme {
         ),
       ),
       textButtonTheme: TextButtonThemeData(
+        variant: StyleVariant.material3Expressive,
         style: TextButton.styleFrom(
           minimumSize: const Size(48, 48),
           shape: const StadiumBorder(),
         ),
       ),
+      iconButtonTheme: const IconButtonThemeData(
+        variant: StyleVariant.material3Expressive,
+      ),
       listTileTheme: ListTileThemeData(
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
       ),
       progressIndicatorTheme: ProgressIndicatorThemeData(

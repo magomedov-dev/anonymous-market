@@ -23,8 +23,9 @@ class AppIcon extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final textTheme = Theme.of(context).textTheme;
     final trimmedName = (name ?? '').trim();
-    final initial =
-        trimmedName.isNotEmpty ? trimmedName.substring(0, 1).toUpperCase() : '?';
+    final initial = trimmedName.isNotEmpty
+        ? trimmedName.substring(0, 1).toUpperCase()
+        : '?';
     final fallback = ColoredBox(
       color: scheme.secondaryContainer,
       child: Center(
@@ -70,11 +71,13 @@ class RatingRow extends StatelessWidget {
     required this.rating,
     this.suffix,
     this.compact = false,
+    this.showEmpty = false,
   });
 
   final double? rating;
   final String? suffix;
   final bool compact;
+  final bool showEmpty;
 
   @override
   Widget build(BuildContext context) {
@@ -82,6 +85,7 @@ class RatingRow extends StatelessWidget {
     final textTheme = Theme.of(context).textTheme;
     final value = rating;
     if (value == null || value <= 0) {
+      if (!showEmpty) return const SizedBox.shrink();
       return Text(
         suffix ?? 'Нет оценок',
         maxLines: 1,
@@ -89,21 +93,37 @@ class RatingRow extends StatelessWidget {
         style: textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant),
       );
     }
-    return Row(
+    final content = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(Icons.star_rounded, size: compact ? 15 : 18, color: Colors.amber.shade700),
+        Icon(
+          Icons.star_rounded,
+          size: compact ? 14 : 18,
+          color: Colors.amber.shade700,
+        ),
         const SizedBox(width: 2),
         Flexible(
           child: Text(
             '${value.toStringAsFixed(1).replaceAll('.', ',')}${suffix != null ? ' · $suffix' : ''}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: (compact ? textTheme.bodySmall : textTheme.bodyMedium)
-                ?.copyWith(color: scheme.onSurfaceVariant),
+            style: (compact ? textTheme.labelSmall : textTheme.bodyMedium)
+                ?.copyWith(
+                  color: compact ? scheme.onSurface : scheme.onSurfaceVariant,
+                  fontWeight: compact ? FontWeight.w600 : null,
+                ),
           ),
         ),
       ],
+    );
+    if (!compact) return content;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: scheme.surfaceContainerHigh,
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: content,
     );
   }
 }

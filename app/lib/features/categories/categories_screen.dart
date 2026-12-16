@@ -7,31 +7,50 @@ import 'category_apps_screen.dart';
 
 IconData categoryIcon(String name) {
   final lower = name.toLowerCase();
-  if (lower.contains('игр') || lower.contains('game')) return Icons.sports_esports_rounded;
-  if (lower.contains('финанс') || lower.contains('банк') || lower.contains('financ')) {
-    return Icons.account_balance_rounded;
+  const rules = <(List<String>, IconData)>[
+    (['игр', 'game'], Icons.sports_esports_rounded),
+    (['финанс', 'банк', 'financ'], Icons.account_balance_rounded),
+    (['социаль', 'social'], Icons.groups_rounded),
+    (['шопинг', 'покуп', 'shopping'], Icons.shopping_bag_rounded),
+    (['навигац', 'транспорт'], Icons.map_rounded),
+    (['фото', 'видео'], Icons.photo_camera_rounded),
+    (['здоров', 'спорт'], Icons.fitness_center_rounded),
+    (['ед', 'напит'], Icons.restaurant_rounded),
+    (['образован'], Icons.school_rounded),
+    (['путешеств'], Icons.flight_takeoff_rounded),
+    (['автомоб', 'cars'], Icons.directions_car_rounded),
+    (['инструмент'], Icons.build_rounded),
+    (['развлечен'], Icons.movie_rounded),
+    (['бизнес'], Icons.business_center_rounded),
+    (['новост', 'чтение'], Icons.article_rounded),
+    (['дет'], Icons.child_care_rounded),
+  ];
+  for (final rule in rules) {
+    if (rule.$1.any(lower.contains)) return rule.$2;
   }
-  if (lower.contains('социаль') || lower.contains('social')) return Icons.groups_rounded;
-  if (lower.contains('шопинг') || lower.contains('покуп') || lower.contains('shopping')) {
-    return Icons.shopping_bag_rounded;
-  }
-  if (lower.contains('навигац') || lower.contains('транспорт')) return Icons.map_rounded;
-  if (lower.contains('фото') || lower.contains('видео')) return Icons.photo_camera_rounded;
-  if (lower.contains('здоров') || lower.contains('спорт')) return Icons.fitness_center_rounded;
-  if (lower.contains('ед') || lower.contains('напит')) return Icons.restaurant_rounded;
-  if (lower.contains('образован')) return Icons.school_rounded;
-  if (lower.contains('путешеств')) return Icons.flight_takeoff_rounded;
-  if (lower.contains('автомоб') || lower.contains('cars')) return Icons.directions_car_rounded;
-  if (lower.contains('инструмент')) return Icons.build_rounded;
-  if (lower.contains('развлечен')) return Icons.movie_rounded;
-  if (lower.contains('бизнес')) return Icons.business_center_rounded;
-  if (lower.contains('новост') || lower.contains('чтение')) return Icons.article_rounded;
-  if (lower.contains('дет')) return Icons.child_care_rounded;
   return Icons.apps_rounded;
 }
 
-class CategoriesScreen extends StatelessWidget {
+class CategoriesScreen extends StatefulWidget {
   const CategoriesScreen({super.key});
+
+  @override
+  State<CategoriesScreen> createState() => _CategoriesScreenState();
+}
+
+class _CategoriesScreenState extends State<CategoriesScreen> {
+  bool _requested = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_requested) return;
+    _requested = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      AppScope.read(context).loadCategories();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -56,14 +75,17 @@ class CategoriesScreen extends StatelessWidget {
       body: ListenableBuilder(
         listenable: controller,
         builder: (context, _) {
-          if (controller.categoriesLoading && controller.categoryGroups.isEmpty) {
+          if (controller.categoriesLoading &&
+              controller.categoryGroups.isEmpty) {
             return const Center(child: CircularProgressIndicator());
           }
           if (controller.categoryGroups.isEmpty) {
             return EmptyState(
               icon: Icons.category_outlined,
               title: 'Категории недоступны',
-              subtitle: controller.categoriesError ?? 'Не удалось загрузить категории',
+              subtitle:
+                  controller.categoriesError ??
+                  'Не удалось загрузить категории',
               action: FilledButton.icon(
                 onPressed: () => controller.loadCategories(force: true),
                 icon: const Icon(Icons.refresh_rounded),
