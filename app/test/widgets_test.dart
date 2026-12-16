@@ -1,0 +1,28 @@
+import 'package:anonymous_market/core/theme/app_theme.dart';
+import 'package:anonymous_market/core/widgets/app_icon.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+void main() {
+  testWidgets('RatingRow показывает отсутствие оценок', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(null),
+        home: const Scaffold(body: RatingRow(rating: null)),
+      ),
+    );
+    expect(find.text('Нет оценок'), findsOneWidget);
+  });
+
+  testWidgets('AppIcon показывает заглушку с буквой', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light(null),
+        home: const Scaffold(
+          body: AppIcon(url: '', size: 64, name: 'Маркет'),
+        ),
+      ),
+    );
+    expect(find.text('М'), findsOneWidget);
+  });
+}
