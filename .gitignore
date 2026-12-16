@@ -1,0 +1,33 @@
+# Инструменты (Flutter, Gradle) и кеш сборки хранятся локально.
+/tools/
+/cache/
+
+# Результаты сборки Flutter / Gradle
+/app/build/
+/app/.dart_tool/
+/app/.flutter-plugins
+/app/.flutter-plugins-dependencies
+/app/android/.gradle/
+/app/android/.kotlin/
+/app/android/app/.cxx/
+/app/android/app/build/
+/app/android/build/
+/app/android/local.properties
+/app/ios/Flutter/ephemeral/
+
+# Локальные логи
+*.log
+
+# IDE
+.idea/
+.vscode/
+*.iml
+
+# ОС
+.DS_Store
+Thumbs.db
+
+# Локальные секреты
+*.jks
+*.keystore
+key.properties
